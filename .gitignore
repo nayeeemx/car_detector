@@ -129,3 +129,5 @@ dmypy.json
 .pyre/
 models/best_linear_svm_alexnet_car.pth
 models/best_linear_svm_alexnet_car.pth
+models/best_linear_svm_alexnet_car.pth
+models/best_linear_svm_alexnet_car.pth
