@@ -14,6 +14,35 @@ import util
 # Hardcoded configuration for detection. These values are used regardless of
 # external parameters passed by callers to ensure a deterministic setup.
 #
+
+def preprocess_image(img, kernel_size=3, clip_limit=2.0, tile_grid_size=(8,8)):
+    # img: BGR np.ndarray (as from cv2.imread)
+    # median denoise
+    den = cv2.medianBlur(img, kernel_size)
+    # optional CLAHE on L channel to enhance contrast
+    lab = cv2.cvtColor(den, cv2.COLOR_BGR2LAB)
+    l, a, b = cv2.split(lab)
+    clahe = cv2.createCLAHE(clipLimit=clip_limit, tileGridSize=tile_grid_size)
+    cl = clahe.apply(l)
+    merged = cv2.merge((cl,a,b))
+    out = cv2.cvtColor(merged, cv2.COLOR_LAB2BGR)
+    return out
+
+# quick test
+# img = cv2.imread('/content/data/images/example.jpg')
+# p = preprocess_image(img)
+# plt.imshow(cv2.cvtColor(p, cv2.COLOR_BGR2RGB)); plt.axis('off')
+def segment_mean_shift(img, sp=10, sr=20):
+    """
+    sp: spatial window radius
+    sr: color window radius
+    returns segmented image (BGR)
+    """
+    # pyrMeanShiftFiltering expects src in BGR (uint8)
+    seg = cv2.pyrMeanShiftFiltering(img, sp, sr)
+    return seg
+
+
 @dataclass(frozen=True)
 class DetectorConfig:
     # Paths and model
@@ -25,7 +54,7 @@ class DetectorConfig:
     normalize_std: tuple = (0.5, 0.5, 0.5)
 
     # Selective search
-    selective_search_mode: str = 'Fast'  # One of: 'Single', 'Fast', 'Quality'
+    selective_search_mode: str = 'Single'  # One of: 'Single', 'Fast', 'Quality'
 
     # Classification threshold for positive car class (index 1)
     svm_score_threshold: float = 0.70
@@ -228,12 +257,6 @@ def detect_boxes(img, svm_thresh=None, rects=None, callback=None):
     nms_rects, nms_scores = nms(positive_list, score_list)
     return nms_rects, nms_scores
 
-def _ss_backend_create():
-    # Local selective search backend using OpenCV ximgproc, avoiding external package name conflicts
-    if not hasattr(cv2, 'ximgproc') or not hasattr(cv2.ximgproc, 'segmentation'):
-        raise RuntimeError('OpenCV contrib (ximgproc) is required for selective search')
-    return cv2.ximgproc.segmentation.createSelectiveSearchSegmentation()
-
 
 def _ss_backend_config(gs, img, strategy='q'):
     gs.setBaseImage(img)
@@ -256,7 +279,7 @@ def _ss_backend_rects(gs):
 
 def get_ss(img, ss_mode):
     # Use provided mode if given; otherwise fall back to CFG
-    gs = _ss_backend_create()
+    gs = cv2.ximgproc.segmentation.createSelectiveSearchSegmentation()
     chosen_mode = ss_mode if ss_mode is not None else CFG.selective_search_mode
     strategy = ''
     if (chosen_mode == "Single"): strategy = 's'

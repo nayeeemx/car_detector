@@ -8,17 +8,17 @@ def load_image(file_like):
     return np.array(img)
 
 
-st.set_page_config(page_title="R-CNN Car Detector", layout="wide")
+st.set_page_config(page_title="Car Detector", layout="wide")
 
 TITLE_HTML = """
-<h1 style='text-align: center; margin-bottom: 0.25rem;'>R-CNN Car Detector</h1>
+<h1 style='text-align: center; margin-bottom: 0.25rem;'>Car Detector</h1>
 <p style='text-align: center; color: gray; margin-top: 0;'>Upload, configure in sidebar, run, and view results in tabs</p>
 """
 
 
 def create_ui():
     try:
-        from car_detector import preds, get_ss
+        from detection_code import preds, get_ss
     except Exception as e:
         st.error(f"Failed to load detector dependencies: {e}")
         st.info("Please ensure required packages are installed as per requirements.txt, then restart the app.")
